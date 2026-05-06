@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Task Clienti - CRM Commercialista</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', sans-serif; background: #f5f7fa; }
+        
+        .navbar {
+            background: #2c3e50;
+            color: white;
+            padding: 1rem 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+        .nav-brand { font-size: 1.5rem; font-weight: bold; }
+        .nav-links a {
+            color: white;
+            text-decoration: none;
+            margin-left: 1.5rem;
+            padding: 0.5rem;
+        }
+        .nav-links a:hover, .nav-links a.active { border-bottom: 2px solid #3498db; }
+        
+        .container { max-width: 1400px; margin: 2rem auto; padding: 0 2rem; }
+        h1 { color: #2c3e50; margin-bottom: 1.5rem; }
+        
+        .filters {
+            background: white;
+            padding: 1rem;
+            border-radius: 10px;
+            margin-bottom: 2rem;
+            display: flex;
+            gap: 1rem;
+            flex-wrap: wrap;
+            align-items: center;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+        .filters select, .filters input {
+            padding: 0.5rem;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+        }
+        
+        .cliente-group {
+            background: white;
+            border-radius: 10px;
+            margin-bottom: 1.5rem;
+            overflow: hidden;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+        .cliente-header {
+            background: #2c3e50;
+            color: white;
+            padding: 1rem;
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .cliente-header:hover { background: #34495e; }
+        .task-list { padding: 1rem; }
+        
+        .task-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0.75rem;
+            border-bottom: 1px solid #ecf0f1;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+        .task-item:last-child { border-bottom: none; }
+        
+        .task-info {
+            flex: 2;
+            min-width: 200px;
+        }
+        .task-nome {
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        .task-scadenza {
+            font-size: 0.8rem;
+            color: #666;
+        }
+        
+        .task-progress {
+            width: 150px;
+        }
+        select.status-select {
+            padding: 0.4rem;
+            border-radius: 5px;
+            border: 1px solid #ddd;
+            font-size: 0.8rem;
+        }
+        
+        .stato-badge {
+            display: inline-block;
+            padding: 0.25rem 0.5rem;
+            border-radius: 20px;
+            font-size: 0.7rem;
+            font-weight: bold;
+        }
+        .stato-da_iniziare { background: #95a5a6; color: white; }
+        .stato-in_corso { background: #f39c12; color: white; }
+        .stato-completato { background: #27ae60; color: white; }
+        .stato-blocckato { background: #e74c3c; color: white; }
+        
+        .task-note {
+            flex: 1;
+            min-width: 150px;
+        }
+        .task-note input {
+            width: 100%;
+            padding: 0.4rem;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-size: 0.8rem;
+        }
+        
+        .btn-save-task {
+            background: #3498db;
+            color: white;
+            border: none;
+            padding: 0.4rem 0.8rem;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 0.8rem;
+        }
+        .btn-save-task:hover { background: #2980b9; }
+        
+        .loading { text-align: center; padding: 2rem; color: #666; }
+        .toast {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: #27ae60;
+            color: white;
+            padding: 1rem;
+            border-radius: 5px;
+            z-index: 2000;
+            animation: fadeOut 3s forwards;
+        }
+        @keyframes fadeOut {
+            0% { opacity: 1; }
+            70% { opacity: 1; }
+            100% { opacity: 0; visibility: hidden; }
+        }
+        
+        .progress-overall {
+            background: #ecf0f1;
+            border-radius: 10px;
+            height: 8px;
+            width: 100px;
+            overflow: hidden;
+        }
+        .progress-overall-fill {
+            background: #27ae60;
+            height: 100%;
+            width: 0%;
+            transition: width 0.3s;
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar">
+        <div class="nav-brand">📊 CRM Studio Commercialista</div>
+        <div class="nav-links">
+            <a href="dashboard.html">🏠 Dashboard</a>
+            <a href="clienti.html">👥 Clienti</a>
+            <a href="task.html" class="active">✅ Task Clienti</a>
+            <a href="lavorazioni.html">📈 Lavorazioni</a>
+            <a href="#" onclick="logout()">🚪 Esci</a>
+        </div>
+    </nav>
+
+    <main class="container">
+        <h1>✅ Task per Cliente</h1>
+        
+        <div class="filters">
+            <label>🔍 Filtri:</label>
+            <select id="filtro-stato">
+                <option value="all">Tutti gli stati</option>
+                <option value="da_iniziare">Da iniziare</option>
+                <option value="in_corso">In corso</option>
+                <option value="completato">Completato</option>
+            </select>
+            <select id="filtro-anno">
+                <option value="2025">Anno 2025</option>
+                <option value="2026">Anno 2026</option>
+            </select>
+            <input type="text" id="filtro-cliente" placeholder="Cerca cliente..." style="flex:1">
+        </div>
+        
+        <div id="task-container">
+            <div class="loading">⏳ Caricamento task...</div>
+        </div>
+    </main>
+
+    <script>
+        const API_URL = 'https://script.google.com/macros/s/AKfycbxMAVKdbpwcyoORbyboSjP7XnVrsJGL7_4WdqBlH3DZBLQmDv7gHCMfU4NAGpnP740n/exec';
+        
+        let clientiData = [];
+        let taskData = [];
+        let dirtyTasks = new Set(); // Per tracciare modifiche non salvate
+        
+        if (!sessionStorage.getItem('logged')) {
+            window.location.href = 'index.html';
+        }
+        
+        function showToast(message, isError = false) {
+            const toast = document.createElement('div');
+            toast.className = 'toast';
+            toast.style.background = isError ? '#e74c3c' : '#27ae60';
+            toast.textContent = message;
+            document.body.appendChild(toast);
+            setTimeout(() => toast.remove(), 3000);
+        }
+        
+        async function callAPI(action, data) {
+            try {
+                await fetch(API_URL, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ action, ...data })
+                });
+                return { status: 'ok' };
+            } catch (error) {
+                return { status: 'error', message: error.message };
+            }
+        }
+        
+        async function loadData() {
+            try {
+                const response = await fetch(`${API_URL}?t=${Date.now()}`);
+                const data = await response.json();
+                clientiData = data.clienti || [];
+                taskData = data.task_clienti || [];
+                renderTasks();
+            } catch (error) {
+                document.getElementById('task-container').innerHTML = '<div class="loading">❌ Errore caricamento task</div>';
+            }
+        }
+        
+        function getTaskLabel(taskType) {
+            const labels = {
+                'scarico_fatture': '📥 Scarico fatture',
+                'registrazione_fatture': '📝 Registrazione fatture',
+                'liquidazione_iva': '💰 Liquidazione IVA',
+                'registrazione_movimenti': '💳 Registrazione movimenti',
+                'preparazione_dichiarazioni': '📊 Preparazione dichiarazioni',
+                'richiesta_ok_invio': '✅ Richiesta OK per invio',
+                'inviato_completo': '📤 Inviato / Completo',
+                'preparazione_bilancio_ue': '📑 Preparazione bilancio UE',
+                'richiesta_ok_parcheggio': '🔐 Richiesta OK per parcheggio',
+                'parcheggiato_completo': '💾 Parcheggiato / Completo'
+            };
+            return labels[taskType] || taskType;
+        }
+        
+        function getStatoClass(stato) {
+            const map = {
+                'da_iniziare': 'da_iniziare',
+                'in_corso': 'in_corso',
+                'completato': 'completato'
+            };
+            return map[stato] || 'da_iniziare';
+        }
+        
+        function getStatoText(stato) {
+            const texts = {
+                'da_iniziare': '🔴 Da iniziare',
+                'in_corso': '🟡 In corso',
+                'completato': '✅ Completato'
+            };
+            return texts[stato] || stato;
+        }
+        
+        function calcolaProgressoTasks(tasks) {
+            if (!tasks.length) return 0;
+            const completati = tasks.filter(t => t.stato === 'completato').length;
+            return Math.round((completati / tasks.length) * 100);
+        }
+        
+        function saveTask(taskId, field, value) {
+            const task = taskData.find(t => t.id == taskId);
+            if (!task) return;
+            
+            task[field] = value;
+            dirtyTasks.add(taskId);
+            
+            // Auto-save dopo 1 secondo di inattività
+            if (window.autoSaveTimeout) clearTimeout(window.autoSaveTimeout);
+            window.autoSaveTimeout = setTimeout(() => saveAllDirtyTasks(), 1000);
+        }
+        
+        async function saveAllDirtyTasks() {
+            if (dirtyTasks.size === 0) return;
+            
+            for (const taskId of dirtyTasks) {
+                const task = taskData.find(t => t.id == taskId);
+                if (task) {
+                    await callAPI('updateTask', { task });
+                }
+            }
+            dirtyTasks.clear();
+            showToast('✅ Modifiche salvate');
+        }
+        
+        async function saveSingleTask(taskId) {
+            const task = taskData.find(t => t.id == taskId);
+            if (!task) return;
+            
+            const result = await callAPI('updateTask', { task });
+            if (result.status === 'ok') {
+                dirtyTasks.delete(taskId);
+                showToast('✅ Task aggiornato');
+            } else {
+                showToast('❌ Errore salvataggio', true);
+            }
+        }
+        
+        function renderTasks() {
+            const filtroStato = document.getElementById('filtro-stato').value;
+            const filtroAnno = document.getElementById('filtro-anno').value;
+            const filtroCliente = document.getElementById('filtro-cliente').value.toLowerCase();
+            
+            // Raggruppa task per cliente
+            const tasksByClient = {};
+            taskData.forEach(task => {
+                if (filtroAnno && task.anno_riferimento != filtroAnno) return;
+                if (filtroStato !== 'all' && task.stato !== filtroStato) return;
+                
+                const cliente = clientiData.find(c => c.id == task.clienteId);
+                if (!cliente) return;
+                if (filtroCliente && !cliente.nome.toLowerCase().includes(filtroCliente)) return;
+                
+                if (!tasksByClient[task.clienteId]) {
+                    tasksByClient[task.clienteId] = {
+                        cliente: cliente,
+                        tasks: []
+                    };
+                }
+                tasksByClient[task.clienteId].tasks.push(task);
+            });
+            
+            // Ordina task per ordine logico
+            const taskOrder = [
+                'scarico_fatture', 'registrazione_fatture', 'liquidazione_iva',
+                'registrazione_movimenti', 'preparazione_dichiarazioni',
+                'richiesta_ok_invio', 'inviato_completo', 'preparazione_bilancio_ue',
+                'richiesta_ok_parcheggio', 'parcheggiato_completo'
+            ];
+            
+            for (const clientId in tasksByClient) {
+                tasksByClient[clientId].tasks.sort((a, b) => {
+                    return taskOrder.indexOf(a.task_type) - taskOrder.indexOf(b.task_type);
+                });
+            }
+            
+            if (Object.keys(tasksByClient).length === 0) {
+                document.getElementById('task-container').innerHTML = '<div class="loading">📭 Nessun task trovato</div>';
+                return;
+            }
+            
+            const html = Object.values(tasksByClient).map(group => {
+                const progresso = calcolaProgressoTasks(group.tasks);
+                return `
+                    <div class="cliente-group">
+                        <div class="cliente-header" onclick="toggleClient('client-${group.cliente.id}')">
+                            <span>
+                                <strong>${group.cliente.nome}</strong>
+                                <span style="font-size:0.8rem; margin-left:1rem;">${group.tasks.length} task</span>
+                            </span>
+                            <div style="display:flex; align-items:center; gap:0.5rem;">
+                                <span>${progresso}%</span>
+                                <div class="progress-overall">
+                                    <div class="progress-overall-fill" style="width:${progresso}%"></div>
+                                </div>
+                                <span>▼</span>
+                            </div>
+                        </div>
+                        <div class="task-list" id="client-${group.cliente.id}" style="display:block;">
+                            ${group.tasks.map(task => `
+                                <div class="task-item" data-task-id="${task.id}">
+                                    <div class="task-info">
+                                        <div class="task-nome">
+                                            ${getTaskLabel(task.task_type)}
+                                            ${task.data_scadenza ? `<span class="task-scadenza">📅 Scade: ${new Date(task.data_scadenza).toLocaleDateString('it-IT')}</span>` : ''}
+                                        </div>
+                                    </div>
+                                    <div class="task-progress">
+                                        <select class="status-select" data-task-id="${task.id}" data-field="stato" onchange="updateTaskField(${task.id}, 'stato', this.value)">
+                                            <option value="da_iniziare" ${task.stato === 'da_iniziare' ? 'selected' : ''}>🔴 Da iniziare</option>
+                                            <option value="in_corso" ${task.stato === 'in_corso' ? 'selected' : ''}>🟡 In corso</option>
+                                            <option value="completato" ${task.stato === 'completato' ? 'selected' : ''}>✅ Completato</option>
+                                        </select>
+                                    </div>
+                                    <div class="task-note">
+                                        <input type="text" placeholder="Note..." value="${escapeHtml(task.note || '')}" 
+                                               data-task-id="${task.id}" data-field="note" 
+                                               onchange="updateTaskField(${task.id}, 'note', this.value)">
+                                    </div>
+                                    <button class="btn-save-task" onclick="saveSingleTask(${task.id})">💾 Salva</button>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+            
+            document.getElementById('task-container').innerHTML = html;
+        }
+        
+        function escapeHtml(str) {
+            if (!str) return '';
+            return str.replace(/[&<>]/g, function(m) {
+                if (m === '&') return '&amp;';
+                if (m === '<') return '&lt;';
+                if (m === '>') return '&gt;';
+                return m;
+            });
+        }
+        
+        function updateTaskField(taskId, field, value) {
+            const task = taskData.find(t => t.id == taskId);
+            if (task) {
+                task[field] = value;
+                // Salvataggio automatico dopo 1 secondo
+                if (window.autoSaveTimeout) clearTimeout(window.autoSaveTimeout);
+                window.autoSaveTimeout = setTimeout(() => saveAllDirtyTasks(), 1000);
+            }
+        }
+        
+        function toggleClient(id) {
+            const element = document.getElementById(id);
+            if (element.style.display === 'none') {
+                element.style.display = 'block';
+            } else {
+                element.style.display = 'none';
+            }
+        }
+        
+        function logout() {
+            sessionStorage.removeItem('logged');
+            window.location.href = 'index.html';
+        }
+        
+        // Event listeners filtri
+        document.getElementById('filtro-stato').addEventListener('change', renderTasks);
+        document.getElementById('filtro-anno').addEventListener('change', renderTasks);
+        document.getElementById('filtro-cliente').addEventListener('input', renderTasks);
+        
+        // Salvataggio prima di uscire
+        window.addEventListener('beforeunload', () => {
+            if (dirtyTasks.size > 0) {
+                saveAllDirtyTasks();
+            }
+        });
+        
+        loadData();
+    </script>
+</body>
+</html>
