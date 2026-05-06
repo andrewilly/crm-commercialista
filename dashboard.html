@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - CRM Commercialista</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', sans-serif; background: #f5f7fa; }
+        
+        /* Navbar */
+        .navbar {
+            background: #2c3e50;
+            color: white;
+            padding: 1rem 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+        .nav-brand { font-size: 1.5rem; font-weight: bold; }
+        .nav-links a {
+            color: white;
+            text-decoration: none;
+            margin-left: 1.5rem;
+            padding: 0.5rem;
+            transition: all 0.3s;
+        }
+        .nav-links a:hover, .nav-links a.active {
+            border-bottom: 2px solid #3498db;
+        }
+        
+        /* Container */
+        .container { max-width: 1400px; margin: 2rem auto; padding: 0 2rem; }
+        h1 { color: #2c3e50; margin-bottom: 1.5rem; }
+        
+        /* Filtri */
+        .filters {
+            background: white;
+            padding: 1rem;
+            border-radius: 10px;
+            margin-bottom: 2rem;
+            display: flex;
+            gap: 1rem;
+            flex-wrap: wrap;
+            align-items: center;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+        .filters select, .filters input {
+            padding: 0.5rem;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-size: 0.9rem;
+        }
+        
+        /* Card scadenze */
+        .scadenza-card {
+            background: white;
+            border-radius: 10px;
+            padding: 1rem;
+            margin-bottom: 1rem;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            border-left: 4px solid #3498db;
+            transition: transform 0.2s;
+        }
+        .scadenza-card:hover { transform: translateX(5px); }
+        .scadenza-card.urgente { border-left-color: #e74c3c; background: #fff5f5; }
+        .scadenza-card.prossima { border-left-color: #f39c12; }
+        .scadenza-header { display: flex; justify-content: space-between; margin-bottom: 0.5rem; }
+        .scadenza-titolo { font-weight: bold; font-size: 1.1rem; }
+        .scadenza-data { color: #666; font-size: 0.9rem; }
+        .scadenza-dettagli { display: flex; gap: 1rem; font-size: 0.9rem; color: #666; margin-top: 0.5rem; }
+        .badge {
+            display: inline-block;
+            padding: 0.25rem 0.5rem;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            font-weight: bold;
+        }
+        .badge-versamento { background: #3498db; color: white; }
+        .badge-dichiarazione { background: #27ae60; color: white; }
+        
+        /* Statistiche */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1rem;
+            margin-top: 2rem;
+        }
+        .stat-card {
+            background: white;
+            padding: 1rem;
+            border-radius: 10px;
+            text-align: center;
+            font-size: 1.2rem;
+            font-weight: bold;
+            color: #2c3e50;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+        .loading { text-align: center; padding: 2rem; color: #666; }
+        .error { color: #e74c3c; background: #fee; padding: 1rem; border-radius: 5px; text-align: center; }
+    </style>
+</head>
+<body>
+    <nav class="navbar">
+        <div class="nav-brand">📊 CRM Studio Commercialista</div>
+        <div class="nav-links">
+            <a href="dashboard.html" class="active">🏠 Dashboard</a>
+            <a href="clienti.html">👥 Clienti</a>
+            <a href="lavorazioni.html">📈 Lavorazioni</a>
+            <a href="#" onclick="logout()">🚪 Esci</a>
+        </div>
+    </nav>
+
+    <main class="container">
+        <h1>📅 Scadenze fiscali <span id="data-oggi"></span></h1>
+        
+        <div class="filters">
+            <label>🔍 Filtri:</label>
+            <select id="filtro-tipo">
+                <option value="all">Tutti i tipi</option>
+                <option value="versamento">💸 Versamenti</option>
+                <option value="dichiarazione">📄 Dichiarazioni</option>
+            </select>
+            <select id="filtro-giorni">
+                <option value="7">📅 Prossimi 7 giorni</option>
+                <option value="15" selected>📅 Prossimi 15 giorni</option>
+                <option value="30">📅 Prossimi 30 giorni</option>
+                <option value="60">📅 Prossimi 60 giorni</option>
+            </select>
+            <input type="text" id="filtro-cliente" placeholder="Cerca per cliente..." style="flex:1">
+        </div>
+
+        <div id="scadenze-container">
+            <div class="loading">⏳ Caricamento scadenze...</div>
+        </div>
+
+        <div id="riepilogo" class="stats-grid"></div>
+    </main>
+
+    <script>
+        // CONFIGURAZIONE - INSERISCI IL TUO URL GOOGLE APPS SCRIPT
+        const API_URL = 'https://script.google.com/macros/s/AKfycbygssb0eT7gsDQNPxhswcnZeowPfl_lI5vUPuNGIYnBFQ8Q3c_lxoXugm8f2oTdC2It7g/exec';
+        
+        let globalData = null;
+        
+        // Auth check
+        if (!sessionStorage.getItem('logged')) {
+            window.location.href = 'index.html';
+        }
+        
+        // Data odierna
+        document.getElementById('data-oggi') && 
+            (document.getElementById('data-oggi').textContent = new Date().toLocaleDateString('it-IT'));
+        
+        async function loadData() {
+            try {
+                const response = await fetch(`${API_URL}?t=${Date.now()}`);
+                globalData = await response.json();
+                return globalData;
+            } catch (error) {
+                console.error('Errore:', error);
+                return null;
+            }
+        }
+        
+        function formatDate(dateString) {
+            return new Date(dateString).toLocaleDateString('it-IT');
+        }
+        
+        function giorniRimanenti(dataString) {
+            const oggi = new Date();
+            oggi.setHours(0,0,0,0);
+            const scadenza = new Date(dataString);
+            const diffTime = scadenza - oggi;
+            return Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+        }
+        
+        async function loadDashboard() {
+            const data = await loadData();
+            if (!data || data.status === 'error') {
+                document.getElementById('scadenze-container').innerHTML = 
+                    '<div class="error">❌ Errore caricamento dati. Verifica connessione e URL API.</div>';
+                return;
+            }
+            
+            const filtroGiorni = parseInt(document.getElementById('filtro-giorni').value);
+            const filtroCliente = document.getElementById('filtro-cliente').value.toLowerCase();
+            const filtroTipo = document.getElementById('filtro-tipo').value;
+            
+            // Unisci scadenze
+            let tutteScadenze = [];
+            
+            if (data.scadenze_ufficiali) {
+                tutteScadenze.push(...data.scadenze_ufficiali.map(s => ({
+                    ...s,
+                    tipo_fonte: 'ufficiale',
+                    cliente_nome: '📢 SCADENZA GENERALE'
+                })));
+            }
+            
+            if (data.scadenze_clienti && data.clienti) {
+                data.scadenze_clienti.forEach(s => {
+                    const cliente = data.clienti.find(c => c.id == s.clienteId);
+                    tutteScadenze.push({
+                        ...s,
+                        tipo_fonte: 'cliente',
+                        cliente_nome: cliente?.nome || 'Cliente sconosciuto'
+                    });
+                });
+            }
+            
+            // Filtra per giorni
+            const oggi = new Date();
+            oggi.setHours(0,0,0,0);
+            const limite = new Date();
+            limite.setDate(oggi.getDate() + filtroGiorni);
+            
+            let scadenzeFiltered = tutteScadenze.filter(s => {
+                const dataS = new Date(s.data);
+                return dataS >= oggi && dataS <= limite;
+            });
+            
+            if (filtroTipo !== 'all') {
+                scadenzeFiltered = scadenzeFiltered.filter(s => s.tipo === filtroTipo);
+            }
+            
+            if (filtroCliente) {
+                scadenzeFiltered = scadenzeFiltered.filter(s => 
+                    s.cliente_nome.toLowerCase().includes(filtroCliente)
+                );
+            }
+            
+            scadenzeFiltered.sort((a,b) => new Date(a.data) - new Date(b.data));
+            
+            const container = document.getElementById('scadenze-container');
+            if (scadenzeFiltered.length === 0) {
+                container.innerHTML = '<div class="loading">✅ Nessuna scadenza nei prossimi giorni</div>';
+            } else {
+                container.innerHTML = scadenzeFiltered.map(s => {
+                    const giorni = giorniRimanenti(s.data);
+                    let urgencyClass = '';
+                    if (giorni <= 3) urgencyClass = 'urgente';
+                    else if (giorni <= 10) urgencyClass = 'prossima';
+                    
+                    return `
+                        <div class="scadenza-card ${urgencyClass}">
+                            <div class="scadenza-header">
+                                <span class="scadenza-titolo">${s.titolo || s.tipo}</span>
+                                <span class="scadenza-data">📅 ${formatDate(s.data)} (${giorni > 0 ? giorni + ' gg' : 'scaduta'})</span>
+                            </div>
+                            <div class="scadenza-dettagli">
+                                <span>👤 ${s.cliente_nome}</span>
+                                <span class="badge badge-${s.tipo === 'versamento' ? 'versamento' : 'dichiarazione'}">${s.tipo || 'altro'}</span>
+                                ${s.stato ? `<span>📌 ${s.stato}</span>` : ''}
+                            </div>
+                            ${s.note ? `<div style="margin-top:0.5rem; font-size:0.85rem; color:#666;">📝 ${s.note}</div>` : ''}
+                        </div>
+                    `;
+                }).join('');
+            }
+            
+            // Statistiche
+            const stats = document.getElementById('riepilogo');
+            if (stats && data.clienti && data.lavorazioni) {
+                stats.innerHTML = `
+                    <div class="stat-card">👥 ${data.clienti.length} Clienti</div>
+                    <div class="stat-card">⚙️ ${data.lavorazioni.filter(l => l.progresso < 100 && l.progresso > 0).length} Lavorazioni in corso</div>
+                    <div class="stat-card">📅 ${tutteScadenze.length} Scadenze totali</div>
+                    <div class="stat-card">✅ ${data.lavorazioni.filter(l => l.progresso == 100).length} Dichiarazioni completate</div>
+                `;
+            }
+        }
+        
+        function logout() {
+            sessionStorage.removeItem('logged');
+            window.location.href = 'index.html';
+        }
+        
+        // Event listeners
+        document.getElementById('filtro-giorni')?.addEventListener('change', loadDashboard);
+        document.getElementById('filtro-tipo')?.addEventListener('change', loadDashboard);
+        document.getElementById('filtro-cliente')?.addEventListener('input', loadDashboard);
+        
+        loadDashboard();
+    </script>
+</body>
+</html>

@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Clienti - CRM Commercialista</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', sans-serif; background: #f5f7fa; }
+        
+        .navbar {
+            background: #2c3e50;
+            color: white;
+            padding: 1rem 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+        .nav-brand { font-size: 1.5rem; font-weight: bold; }
+        .nav-links a {
+            color: white;
+            text-decoration: none;
+            margin-left: 1.5rem;
+            padding: 0.5rem;
+        }
+        .nav-links a:hover, .nav-links a.active { border-bottom: 2px solid #3498db; }
+        
+        .container { max-width: 1400px; margin: 2rem auto; padding: 0 2rem; }
+        h1 { color: #2c3e50; margin-bottom: 1.5rem; }
+        
+        .clienti-table {
+            width: 100%;
+            background: white;
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+        .clienti-table th {
+            background: #2c3e50;
+            color: white;
+            padding: 1rem;
+            text-align: left;
+        }
+        .clienti-table td {
+            padding: 0.75rem 1rem;
+            border-bottom: 1px solid #ecf0f1;
+        }
+        .clienti-table tr:hover { background: #f8f9fa; }
+        
+        .search-box {
+            margin-bottom: 1rem;
+            padding: 0.75rem;
+            width: 300px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+        }
+        
+        .loading { text-align: center; padding: 2rem; color: #666; }
+    </style>
+</head>
+<body>
+    <nav class="navbar">
+        <div class="nav-brand">📊 CRM Studio Commercialista</div>
+        <div class="nav-links">
+            <a href="dashboard.html">🏠 Dashboard</a>
+            <a href="clienti.html" class="active">👥 Clienti</a>
+            <a href="lavorazioni.html">📈 Lavorazioni</a>
+            <a href="#" onclick="logout()">🚪 Esci</a>
+        </div>
+    </nav>
+
+    <main class="container">
+        <h1>👥 Anagrafica Clienti</h1>
+        <input type="text" id="search" class="search-box" placeholder="🔍 Cerca cliente...">
+        <div id="clienti-container">
+            <div class="loading">⏳ Caricamento clienti...</div>
+        </div>
+    </main>
+
+    <script>
+        const API_URL = 'https://script.google.com/macros/s/AKfycbygssb0eT7gsDQNPxhswcnZeowPfl_lI5vUPuNGIYnBFQ8Q3c_lxoXugm8f2oTdC2It7g/exec';
+        
+        if (!sessionStorage.getItem('logged')) {
+            window.location.href = 'index.html';
+        }
+        
+        async function loadClienti() {
+            try {
+                const response = await fetch(`${API_URL}?t=${Date.now()}`);
+                const data = await response.json();
+                
+                if (!data.clienti || data.clienti.length === 0) {
+                    document.getElementById('clienti-container').innerHTML = '<div class="loading">📭 Nessun cliente trovato</div>';
+                    return;
+                }
+                
+                const searchTerm = document.getElementById('search').value.toLowerCase();
+                const filtered = data.clienti.filter(c => 
+                    c.nome?.toLowerCase().includes(searchTerm) ||
+                    c.partitaIva?.toLowerCase().includes(searchTerm) ||
+                    c.codFiscale?.toLowerCase().includes(searchTerm)
+                );
+                
+                const html = `
+                    <table class="clienti-table">
+                        <thead>
+                            <tr><th>ID</th><th>Nome/Ragione Sociale</th><th>Partita IVA</th><th>Codice Fiscale</th><th>Email</th><th>Telefono</th><th>Note</th></tr>
+                        </thead>
+                        <tbody>
+                            ${filtered.map(c => `
+                                <tr>
+                                    <td>${c.id || '-'}</td>
+                                    <td><strong>${c.nome || '-'}</strong></td>
+                                    <td>${c.partitaIva || '-'}</td>
+                                    <td>${c.codFiscale || '-'}</td>
+                                    <td>${c.email || '-'}</td>
+                                    <td>${c.telefono || '-'}</td>
+                                    <td style="max-width:200px; overflow:hidden;">${c.note || '-'}</td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                `;
+                document.getElementById('clienti-container').innerHTML = html;
+            } catch (error) {
+                document.getElementById('clienti-container').innerHTML = '<div class="loading">❌ Errore caricamento clienti</div>';
+            }
+        }
+        
+        function logout() {
+            sessionStorage.removeItem('logged');
+            window.location.href = 'index.html';
+        }
+        
+        document.getElementById('search').addEventListener('input', loadClienti);
+        loadClienti();
+    </script>
+</body>
+</html>
