@@ -3,7 +3,7 @@
 // ============================================
 
 // 🔑 INSERISCI QUI IL TUO URL DI GOOGLE APPS SCRIPT
-const API_URL = 'https://script.google.com/macros/s/AKfycby2bWvJoqILBPQHTyXa5JMrZCoYJ0Tuu6cS0D7n0cdx6ywqKMJU_37rF9pohSflKep46w/exec';
+const API_URL = 'https://script.google.com/macros/s/AKfycbyk6QIuJh0s_hlMc04YoP8qGmf0OfgmJxc2MXzgc3irkhowFv49vtRI2YCwxLFWzVPgPw/exec';
 
 // 🔐 Password di accesso (cambiala con la tua)
 const APP_PASSWORD = 'studio2026';
