@@ -30,11 +30,35 @@
         .container { max-width: 1400px; margin: 2rem auto; padding: 0 2rem; }
         h1 { color: #2c3e50; margin-bottom: 1.5rem; }
         
+        .toolbar {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 1rem;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+        .search-box {
+            padding: 0.75rem;
+            width: 300px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+        }
+        .btn-add {
+            background: #27ae60;
+            color: white;
+            border: none;
+            padding: 0.75rem 1.5rem;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        .btn-add:hover { background: #219a52; }
+        
         .clienti-table {
             width: 100%;
             background: white;
             border-radius: 10px;
-            overflow: hidden;
+            overflow-x: auto;
             box-shadow: 0 2px 5px rgba(0,0,0,0.1);
         }
         .clienti-table th {
@@ -49,15 +73,76 @@
         }
         .clienti-table tr:hover { background: #f8f9fa; }
         
-        .search-box {
-            margin-bottom: 1rem;
-            padding: 0.75rem;
-            width: 300px;
+        .btn-edit, .btn-delete {
+            padding: 0.25rem 0.5rem;
+            margin: 0 0.25rem;
+            border: none;
+            border-radius: 3px;
+            cursor: pointer;
+        }
+        .btn-edit { background: #3498db; color: white; }
+        .btn-delete { background: #e74c3c; color: white; }
+        
+        /* Modal */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+        }
+        .modal-content {
+            background: white;
+            padding: 2rem;
+            border-radius: 10px;
+            width: 500px;
+            max-width: 90%;
+        }
+        .modal-content h3 { margin-bottom: 1rem; }
+        .modal-content input, .modal-content textarea {
+            width: 100%;
+            padding: 0.5rem;
+            margin: 0.5rem 0;
             border: 1px solid #ddd;
             border-radius: 5px;
         }
+        .modal-buttons {
+            display: flex;
+            gap: 1rem;
+            margin-top: 1rem;
+        }
+        .modal-buttons button {
+            flex: 1;
+            padding: 0.5rem;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+        .btn-save { background: #27ae60; color: white; }
+        .btn-cancel { background: #95a5a6; color: white; }
         
         .loading { text-align: center; padding: 2rem; color: #666; }
+        .toast {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: #27ae60;
+            color: white;
+            padding: 1rem;
+            border-radius: 5px;
+            z-index: 2000;
+            animation: fadeOut 3s forwards;
+        }
+        @keyframes fadeOut {
+            0% { opacity: 1; }
+            70% { opacity: 1; }
+            100% { opacity: 0; visibility: hidden; }
+        }
     </style>
 </head>
 <body>
@@ -73,40 +158,96 @@
 
     <main class="container">
         <h1>👥 Anagrafica Clienti</h1>
-        <input type="text" id="search" class="search-box" placeholder="🔍 Cerca cliente...">
+        <div class="toolbar">
+            <input type="text" id="search" class="search-box" placeholder="🔍 Cerca cliente...">
+            <button class="btn-add" onclick="openAddModal()">➕ Nuovo Cliente</button>
+        </div>
         <div id="clienti-container">
             <div class="loading">⏳ Caricamento clienti...</div>
         </div>
     </main>
 
+    <!-- Modal Modifica/Aggiungi -->
+    <div id="modal" class="modal">
+        <div class="modal-content">
+            <h3 id="modal-title">Modifica Cliente</h3>
+            <input type="hidden" id="cliente-id">
+            <input type="text" id="cliente-nome" placeholder="Nome/Ragione Sociale">
+            <input type="text" id="cliente-piva" placeholder="Partita IVA">
+            <input type="text" id="cliente-cf" placeholder="Codice Fiscale">
+            <input type="email" id="cliente-email" placeholder="Email">
+            <input type="tel" id="cliente-telefono" placeholder="Telefono">
+            <textarea id="cliente-note" rows="3" placeholder="Note"></textarea>
+            <div class="modal-buttons">
+                <button class="btn-save" onclick="saveCliente()">Salva</button>
+                <button class="btn-cancel" onclick="closeModal()">Annulla</button>
+            </div>
+        </div>
+    </div>
+
     <script>
-        const API_URL = 'https://script.google.com/macros/s/AKfycbygssb0eT7gsDQNPxhswcnZeowPfl_lI5vUPuNGIYnBFQ8Q3c_lxoXugm8f2oTdC2It7g/exec';
+        // CONFIGURAZIONE - INSERISCI IL TUO URL
+        const API_URL = 'https://script.google.com/macros/s/AKfycbw8P45QpIIDHjV5CbCjkaEEzl_1cd0hAUkEJwarI-j2A_ezxez1b-D_5niE76FdbDib5g/exec';
+        
+        let clientiData = [];
         
         if (!sessionStorage.getItem('logged')) {
             window.location.href = 'index.html';
+        }
+        
+        function showToast(message, isError = false) {
+            const toast = document.createElement('div');
+            toast.className = 'toast';
+            toast.style.background = isError ? '#e74c3c' : '#27ae60';
+            toast.textContent = message;
+            document.body.appendChild(toast);
+            setTimeout(() => toast.remove(), 3000);
+        }
+        
+        async function callAPI(action, data) {
+            try {
+                const response = await fetch(API_URL, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ action, ...data })
+                });
+                return { status: 'ok' };
+            } catch (error) {
+                console.error('API Error:', error);
+                return { status: 'error', message: error.message };
+            }
         }
         
         async function loadClienti() {
             try {
                 const response = await fetch(`${API_URL}?t=${Date.now()}`);
                 const data = await response.json();
-                
-                if (!data.clienti || data.clienti.length === 0) {
-                    document.getElementById('clienti-container').innerHTML = '<div class="loading">📭 Nessun cliente trovato</div>';
-                    return;
-                }
-                
-                const searchTerm = document.getElementById('search').value.toLowerCase();
-                const filtered = data.clienti.filter(c => 
-                    c.nome?.toLowerCase().includes(searchTerm) ||
-                    c.partitaIva?.toLowerCase().includes(searchTerm) ||
-                    c.codFiscale?.toLowerCase().includes(searchTerm)
-                );
-                
-                const html = `
-                    <table class="clienti-table">
+                clientiData = data.clienti || [];
+                renderClienti();
+            } catch (error) {
+                document.getElementById('clienti-container').innerHTML = '<div class="loading">❌ Errore caricamento clienti</div>';
+            }
+        }
+        
+        function renderClienti() {
+            const searchTerm = document.getElementById('search').value.toLowerCase();
+            const filtered = clientiData.filter(c => 
+                (c.nome || '').toLowerCase().includes(searchTerm) ||
+                (c.partitaIva || '').toLowerCase().includes(searchTerm) ||
+                (c.codFiscale || '').toLowerCase().includes(searchTerm)
+            );
+            
+            if (filtered.length === 0) {
+                document.getElementById('clienti-container').innerHTML = '<div class="loading">📭 Nessun cliente trovato</div>';
+                return;
+            }
+            
+            const html = `
+                <div class="clienti-table">
+                    <table style="width:100%; border-collapse:collapse;">
                         <thead>
-                            <tr><th>ID</th><th>Nome/Ragione Sociale</th><th>Partita IVA</th><th>Codice Fiscale</th><th>Email</th><th>Telefono</th><th>Note</th></tr>
+                            <tr><th>ID</th><th>Nome</th><th>Partita IVA</th><th>Codice Fiscale</th><th>Email</th><th>Telefono</th><th>Note</th><th>Azioni</th></tr>
                         </thead>
                         <tbody>
                             ${filtered.map(c => `
@@ -118,15 +259,88 @@
                                     <td>${c.email || '-'}</td>
                                     <td>${c.telefono || '-'}</td>
                                     <td style="max-width:200px; overflow:hidden;">${c.note || '-'}</td>
+                                    <td>
+                                        <button class="btn-edit" onclick="openEditModal(${c.id})">✏️</button>
+                                        <button class="btn-delete" onclick="deleteCliente(${c.id})">🗑️</button>
+                                    </td>
                                 </tr>
                             `).join('')}
                         </tbody>
                     </table>
-                `;
-                document.getElementById('clienti-container').innerHTML = html;
-            } catch (error) {
-                document.getElementById('clienti-container').innerHTML = '<div class="loading">❌ Errore caricamento clienti</div>';
+                </div>
+            `;
+            document.getElementById('clienti-container').innerHTML = html;
+        }
+        
+        function openAddModal() {
+            document.getElementById('modal-title').textContent = '➕ Nuovo Cliente';
+            document.getElementById('cliente-id').value = '';
+            document.getElementById('cliente-nome').value = '';
+            document.getElementById('cliente-piva').value = '';
+            document.getElementById('cliente-cf').value = '';
+            document.getElementById('cliente-email').value = '';
+            document.getElementById('cliente-telefono').value = '';
+            document.getElementById('cliente-note').value = '';
+            document.getElementById('modal').style.display = 'flex';
+        }
+        
+        function openEditModal(id) {
+            const cliente = clientiData.find(c => c.id == id);
+            if (!cliente) return;
+            
+            document.getElementById('modal-title').textContent = '✏️ Modifica Cliente';
+            document.getElementById('cliente-id').value = cliente.id;
+            document.getElementById('cliente-nome').value = cliente.nome || '';
+            document.getElementById('cliente-piva').value = cliente.partitaIva || '';
+            document.getElementById('cliente-cf').value = cliente.codFiscale || '';
+            document.getElementById('cliente-email').value = cliente.email || '';
+            document.getElementById('cliente-telefono').value = cliente.telefono || '';
+            document.getElementById('cliente-note').value = cliente.note || '';
+            document.getElementById('modal').style.display = 'flex';
+        }
+        
+        async function saveCliente() {
+            const id = document.getElementById('cliente-id').value;
+            const cliente = {
+                nome: document.getElementById('cliente-nome').value,
+                partitaIva: document.getElementById('cliente-piva').value,
+                codFiscale: document.getElementById('cliente-cf').value,
+                email: document.getElementById('cliente-email').value,
+                telefono: document.getElementById('cliente-telefono').value,
+                note: document.getElementById('cliente-note').value
+            };
+            
+            let result;
+            if (id) {
+                cliente.id = parseInt(id);
+                result = await callAPI('updateCliente', { cliente });
+            } else {
+                result = await callAPI('addCliente', { cliente });
             }
+            
+            if (result.status === 'ok') {
+                showToast(id ? 'Cliente aggiornato!' : 'Cliente aggiunto!');
+                closeModal();
+                loadClienti();
+            } else {
+                showToast('Errore: ' + (result.message || 'operazione fallita'), true);
+            }
+        }
+        
+        async function deleteCliente(id) {
+            if (!confirm('Sei sicuro di voler eliminare questo cliente?')) return;
+            
+            const result = await callAPI('deleteCliente', { id });
+            if (result.status === 'ok') {
+                showToast('Cliente eliminato');
+                loadClienti();
+            } else {
+                showToast('Errore durante l\'eliminazione', true);
+            }
+        }
+        
+        function closeModal() {
+            document.getElementById('modal').style.display = 'none';
         }
         
         function logout() {
@@ -134,7 +348,14 @@
             window.location.href = 'index.html';
         }
         
-        document.getElementById('search').addEventListener('input', loadClienti);
+        document.getElementById('search').addEventListener('input', renderClienti);
+        
+        // Chiudi modal cliccando fuori
+        window.onclick = function(event) {
+            const modal = document.getElementById('modal');
+            if (event.target === modal) closeModal();
+        };
+        
         loadClienti();
     </script>
 </body>

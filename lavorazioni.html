@@ -36,7 +36,11 @@
             padding: 1rem;
             margin-bottom: 1rem;
             box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            cursor: pointer;
+            transition: transform 0.2s;
         }
+        .lavorazione-card:hover { transform: translateX(5px); background: #f8f9fa; }
+        
         .progress-container {
             background: #ecf0f1;
             border-radius: 10px;
@@ -64,6 +68,75 @@
         .stato-completato { background: #27ae60; color: white; }
         
         .loading { text-align: center; padding: 2rem; color: #666; }
+        
+        /* Modal slider progresso */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+        .modal-content {
+            background: white;
+            padding: 2rem;
+            border-radius: 10px;
+            width: 400px;
+            max-width: 90%;
+        }
+        input[type="range"] {
+            width: 100%;
+            margin: 1rem 0;
+        }
+        .progress-value {
+            font-size: 1.5rem;
+            font-weight: bold;
+            text-align: center;
+            color: #27ae60;
+        }
+        select {
+            width: 100%;
+            padding: 0.5rem;
+            margin: 1rem 0;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+        }
+        .modal-buttons {
+            display: flex;
+            gap: 1rem;
+            margin-top: 1rem;
+        }
+        .modal-buttons button {
+            flex: 1;
+            padding: 0.5rem;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+        .btn-save { background: #27ae60; color: white; }
+        .btn-cancel { background: #95a5a6; color: white; }
+        
+        .toast {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: #27ae60;
+            color: white;
+            padding: 1rem;
+            border-radius: 5px;
+            z-index: 2000;
+            animation: fadeOut 3s forwards;
+        }
+        @keyframes fadeOut {
+            0% { opacity: 1; }
+            70% { opacity: 1; }
+            100% { opacity: 0; visibility: hidden; }
+        }
     </style>
 </head>
 <body>
@@ -84,11 +157,70 @@
         </div>
     </main>
 
+    <!-- Modal Modifica Progresso -->
+    <div id="modal" class="modal">
+        <div class="modal-content">
+            <h3 id="modal-title">Aggiorna Progresso</h3>
+            <p id="lavorazione-info"></p>
+            <input type="range" id="progress-slider" min="0" max="100" step="5" value="0">
+            <div class="progress-value" id="progress-value">0%</div>
+            <select id="stato-select">
+                <option value="da iniziare">🔴 Da iniziare</option>
+                <option value="in lavorazione">🟡 In lavorazione</option>
+                <option value="revisione">🔵 In revisione</option>
+                <option value="completato">✅ Completato</option>
+            </select>
+            <div class="modal-buttons">
+                <button class="btn-save" onclick="saveProgress()">Salva</button>
+                <button class="btn-cancel" onclick="closeModal()">Annulla</button>
+            </div>
+        </div>
+    </div>
+
     <script>
-        const API_URL = 'https://script.google.com/macros/s/AKfycbygssb0eT7gsDQNPxhswcnZeowPfl_lI5vUPuNGIYnBFQ8Q3c_lxoXugm8f2oTdC2It7g/exec';
+        const API_URL = 'https://script.google.com/macros/s/AKfycbw8P45QpIIDHjV5CbCjkaEEzl_1cd0hAUkEJwarI-j2A_ezxez1b-D_5niE76FdbDib5g/exec';
+        
+        let lavorazioniData = [];
+        let clientiData = [];
+        let currentLavorazione = null;
         
         if (!sessionStorage.getItem('logged')) {
             window.location.href = 'index.html';
+        }
+        
+        function showToast(message, isError = false) {
+            const toast = document.createElement('div');
+            toast.className = 'toast';
+            toast.style.background = isError ? '#e74c3c' : '#27ae60';
+            toast.textContent = message;
+            document.body.appendChild(toast);
+            setTimeout(() => toast.remove(), 3000);
+        }
+        
+        async function callAPI(action, data) {
+            try {
+                await fetch(API_URL, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ action, ...data })
+                });
+                return { status: 'ok' };
+            } catch (error) {
+                return { status: 'error', message: error.message };
+            }
+        }
+        
+        async function loadData() {
+            try {
+                const response = await fetch(`${API_URL}?t=${Date.now()}`);
+                const data = await response.json();
+                lavorazioniData = data.lavorazioni || [];
+                clientiData = data.clienti || [];
+                renderLavorazioni();
+            } catch (error) {
+                document.getElementById('lavorazioni-container').innerHTML = '<div class="loading">❌ Errore caricamento lavorazioni</div>';
+            }
         }
         
         function getStatoClass(stato) {
@@ -101,44 +233,81 @@
             return map[stato?.toLowerCase()] || 'in_lavorazione';
         }
         
-        async function loadLavorazioni() {
-            try {
-                const response = await fetch(`${API_URL}?t=${Date.now()}`);
-                const data = await response.json();
-                
-                if (!data.lavorazioni || data.lavorazioni.length === 0) {
-                    document.getElementById('lavorazioni-container').innerHTML = '<div class="loading">📭 Nessuna lavorazione in corso</div>';
-                    return;
-                }
-                
-                // Associa cliente
-                const lavorazioniConCliente = data.lavorazioni.map(l => {
-                    const cliente = data.clienti?.find(c => c.id == l.clienteId);
-                    return {
-                        ...l,
-                        cliente_nome: cliente?.nome || 'Cliente sconosciuto'
-                    };
-                });
-                
-                const html = lavorazioniConCliente.map(l => `
-                    <div class="lavorazione-card">
-                        <div style="display:flex; justify-content:space-between; margin-bottom:0.5rem;">
-                            <strong>${l.cliente_nome}</strong>
-                            <span class="stato-badge stato-${getStatoClass(l.stato)}">${l.stato || 'in lavorazione'}</span>
-                        </div>
-                        <div>📄 ${l.tipo_dichiarazione} - Anno ${l.anno}</div>
-                        <div class="progress-container">
-                            <div class="progress-bar" style="width: ${l.progresso}%">
-                                ${l.progresso}%
-                            </div>
+        function renderLavorazioni() {
+            if (!lavorazioniData || lavorazioniData.length === 0) {
+                document.getElementById('lavorazioni-container').innerHTML = '<div class="loading">📭 Nessuna lavorazione in corso</div>';
+                return;
+            }
+            
+            const lavorazioniConCliente = lavorazioniData.map(l => {
+                const cliente = clientiData.find(c => c.id == l.clienteId);
+                return {
+                    ...l,
+                    cliente_nome: cliente?.nome || 'Cliente sconosciuto'
+                };
+            });
+            
+            const html = lavorazioniConCliente.map(l => `
+                <div class="lavorazione-card" onclick="openProgressModal(${l.id})">
+                    <div style="display:flex; justify-content:space-between; margin-bottom:0.5rem;">
+                        <strong>${l.cliente_nome}</strong>
+                        <span class="stato-badge stato-${getStatoClass(l.stato)}">${l.stato || 'in lavorazione'}</span>
+                    </div>
+                    <div>📄 ${l.tipo_dichiarazione || 'Dichiarazione'} - Anno ${l.anno || '-'}</div>
+                    <div class="progress-container">
+                        <div class="progress-bar" style="width: ${l.progresso || 0}%">
+                            ${l.progresso || 0}%
                         </div>
                     </div>
-                `).join('');
-                
-                document.getElementById('lavorazioni-container').innerHTML = html;
-            } catch (error) {
-                document.getElementById('lavorazioni-container').innerHTML = '<div class="loading">❌ Errore caricamento lavorazioni</div>';
+                    <div style="font-size:0.8rem; color:#666; margin-top:0.5rem;">💡 Clicca per aggiornare il progresso</div>
+                </div>
+            `).join('');
+            
+            document.getElementById('lavorazioni-container').innerHTML = html;
+        }
+        
+        function openProgressModal(id) {
+            currentLavorazione = lavorazioniData.find(l => l.id == id);
+            if (!currentLavorazione) return;
+            
+            const cliente = clientiData.find(c => c.id == currentLavorazione.clienteId);
+            document.getElementById('modal-title').textContent = '📊 Aggiorna Progresso';
+            document.getElementById('lavorazione-info').innerHTML = `
+                <strong>${cliente?.nome || 'Cliente'}</strong><br>
+                ${currentLavorazione.tipo_dichiarazione || 'Dichiarazione'} ${currentLavorazione.anno || ''}
+            `;
+            document.getElementById('progress-slider').value = currentLavorazione.progresso || 0;
+            document.getElementById('progress-value').textContent = (currentLavorazione.progresso || 0) + '%';
+            document.getElementById('stato-select').value = currentLavorazione.stato || 'in lavorazione';
+            document.getElementById('modal').style.display = 'flex';
+        }
+        
+        // Aggiorna visuale slider
+        document.getElementById('progress-slider')?.addEventListener('input', function() {
+            document.getElementById('progress-value').textContent = this.value + '%';
+        });
+        
+        async function saveProgress() {
+            const nuovoProgresso = parseInt(document.getElementById('progress-slider').value);
+            const nuovoStato = document.getElementById('stato-select').value;
+            
+            currentLavorazione.progresso = nuovoProgresso;
+            currentLavorazione.stato = nuovoStato;
+            
+            const result = await callAPI('updateLavorazione', { lavorazione: currentLavorazione });
+            
+            if (result.status === 'ok') {
+                showToast('Progresso aggiornato!');
+                closeModal();
+                loadData();
+            } else {
+                showToast('Errore durante l\'aggiornamento', true);
             }
+        }
+        
+        function closeModal() {
+            document.getElementById('modal').style.display = 'none';
+            currentLavorazione = null;
         }
         
         function logout() {
@@ -146,7 +315,12 @@
             window.location.href = 'index.html';
         }
         
-        loadLavorazioni();
+        window.onclick = function(event) {
+            const modal = document.getElementById('modal');
+            if (event.target === modal) closeModal();
+        };
+        
+        loadData();
     </script>
 </body>
 </html>

@@ -141,7 +141,7 @@
 
     <script>
         // CONFIGURAZIONE - INSERISCI IL TUO URL GOOGLE APPS SCRIPT
-        const API_URL = 'https://script.google.com/macros/s/AKfycbygssb0eT7gsDQNPxhswcnZeowPfl_lI5vUPuNGIYnBFQ8Q3c_lxoXugm8f2oTdC2It7g/exec';
+        const API_URL = 'https://script.google.com/macros/s/AKfycbw8P45QpIIDHjV5CbCjkaEEzl_1cd0hAUkEJwarI-j2A_ezxez1b-D_5niE76FdbDib5g/exec';
         
         let globalData = null;
         
@@ -283,6 +283,9 @@
         document.getElementById('filtro-tipo')?.addEventListener('change', loadDashboard);
         document.getElementById('filtro-cliente')?.addEventListener('input', loadDashboard);
         
+	// Ricarica automatica ogni 60 secondi
+	setInterval(loadDashboard, 60000);
+
         loadDashboard();
     </script>
 </body>
