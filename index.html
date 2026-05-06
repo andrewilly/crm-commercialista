@@ -69,12 +69,11 @@
         <div id="error" class="error hidden"></div>
     </div>
 
+    <script src="config.js"></script>
     <script>
-        const PASSWORD = "studio2026";  // Cambia con la tua password
-        
         function checkLogin() {
             const psw = document.getElementById('password').value;
-            if (psw === PASSWORD) {
+            if (psw === APP_PASSWORD) {
                 sessionStorage.setItem('logged', 'true');
                 window.location.href = 'dashboard.html';
             } else {

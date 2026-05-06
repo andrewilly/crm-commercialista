@@ -8,7 +8,6 @@
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body { font-family: 'Segoe UI', sans-serif; background: #f5f7fa; }
         
-        /* Navbar */
         .navbar {
             background: #2c3e50;
             color: white;
@@ -31,11 +30,9 @@
             border-bottom: 2px solid #3498db;
         }
         
-        /* Container */
         .container { max-width: 1400px; margin: 2rem auto; padding: 0 2rem; }
         h1 { color: #2c3e50; margin-bottom: 1.5rem; }
         
-        /* Filtri */
         .filters {
             background: white;
             padding: 1rem;
@@ -51,10 +48,8 @@
             padding: 0.5rem;
             border: 1px solid #ddd;
             border-radius: 5px;
-            font-size: 0.9rem;
         }
         
-        /* Card scadenze */
         .scadenza-card {
             background: white;
             border-radius: 10px;
@@ -81,7 +76,6 @@
         .badge-versamento { background: #3498db; color: white; }
         .badge-dichiarazione { background: #27ae60; color: white; }
         
-        /* Statistiche */
         .stats-grid {
             display: grid;
             grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
@@ -108,7 +102,7 @@
         <div class="nav-links">
             <a href="dashboard.html" class="active">🏠 Dashboard</a>
             <a href="clienti.html">👥 Clienti</a>
-            <a href="task.html" >✅ Task Clienti</a>
+            <a href="task.html">✅ Task Clienti</a>
             <a href="lavorazioni.html">📈 Lavorazioni</a>
             <a href="#" onclick="logout()">🚪 Esci</a>
         </div>
@@ -140,20 +134,15 @@
         <div id="riepilogo" class="stats-grid"></div>
     </main>
 
+    <script src="config.js"></script>
     <script>
-        // CONFIGURAZIONE - INSERISCI IL TUO URL GOOGLE APPS SCRIPT
-        const API_URL = 'https://script.google.com/macros/s/AKfycby2bWvJoqILBPQHTyXa5JMrZCoYJ0Tuu6cS0D7n0cdx6ywqKMJU_37rF9pohSflKep46w/exec';
-        
         let globalData = null;
         
-        // Auth check
         if (!sessionStorage.getItem('logged')) {
             window.location.href = 'index.html';
         }
         
-        // Data odierna
-        document.getElementById('data-oggi') && 
-            (document.getElementById('data-oggi').textContent = new Date().toLocaleDateString('it-IT'));
+        document.getElementById('data-oggi').textContent = new Date().toLocaleDateString('it-IT');
         
         async function loadData() {
             try {
@@ -190,7 +179,6 @@
             const filtroCliente = document.getElementById('filtro-cliente').value.toLowerCase();
             const filtroTipo = document.getElementById('filtro-tipo').value;
             
-            // Unisci scadenze
             let tutteScadenze = [];
             
             if (data.scadenze_ufficiali) {
@@ -212,7 +200,6 @@
                 });
             }
             
-            // Filtra per giorni
             const oggi = new Date();
             oggi.setHours(0,0,0,0);
             const limite = new Date();
@@ -262,7 +249,6 @@
                 }).join('');
             }
             
-            // Statistiche
             const stats = document.getElementById('riepilogo');
             if (stats && data.clienti && data.lavorazioni) {
                 stats.innerHTML = `
@@ -279,15 +265,12 @@
             window.location.href = 'index.html';
         }
         
-        // Event listeners
         document.getElementById('filtro-giorni')?.addEventListener('change', loadDashboard);
         document.getElementById('filtro-tipo')?.addEventListener('change', loadDashboard);
         document.getElementById('filtro-cliente')?.addEventListener('input', loadDashboard);
         
-	// Ricarica automatica ogni 60 secondi
-	setInterval(loadDashboard, 60000);
-
         loadDashboard();
+        setInterval(loadDashboard, 60000);
     </script>
 </body>
 </html>

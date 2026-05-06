@@ -83,7 +83,6 @@
         .btn-edit { background: #3498db; color: white; }
         .btn-delete { background: #e74c3c; color: white; }
         
-        /* Modal */
         .modal {
             display: none;
             position: fixed;
@@ -151,7 +150,7 @@
         <div class="nav-links">
             <a href="dashboard.html">🏠 Dashboard</a>
             <a href="clienti.html" class="active">👥 Clienti</a>
-            <a href="task.html" >✅ Task Clienti</a>
+            <a href="task.html">✅ Task Clienti</a>
             <a href="lavorazioni.html">📈 Lavorazioni</a>
             <a href="#" onclick="logout()">🚪 Esci</a>
         </div>
@@ -168,7 +167,6 @@
         </div>
     </main>
 
-    <!-- Modal Modifica/Aggiungi -->
     <div id="modal" class="modal">
         <div class="modal-content">
             <h3 id="modal-title">Modifica Cliente</h3>
@@ -186,10 +184,8 @@
         </div>
     </div>
 
+    <script src="config.js"></script>
     <script>
-        // CONFIGURAZIONE - INSERISCI IL TUO URL
-        const API_URL = 'https://script.google.com/macros/s/AKfycby2bWvJoqILBPQHTyXa5JMrZCoYJ0Tuu6cS0D7n0cdx6ywqKMJU_37rF9pohSflKep46w/exec';
-        
         let clientiData = [];
         
         if (!sessionStorage.getItem('logged')) {
@@ -209,11 +205,10 @@
             try {
                 const response = await fetch(API_URL, {
                     method: 'POST',
-                    mode: 'no-cors',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ action, ...data })
                 });
-                return { status: 'ok' };
+                return await response.json();
             } catch (error) {
                 console.error('API Error:', error);
                 return { status: 'error', message: error.message };
@@ -351,7 +346,6 @@
         
         document.getElementById('search').addEventListener('input', renderClienti);
         
-        // Chiudi modal cliccando fuori
         window.onclick = function(event) {
             const modal = document.getElementById('modal');
             if (event.target === modal) closeModal();
